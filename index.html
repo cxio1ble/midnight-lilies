@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Midnight Lilies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 46%,#301932,#130f22 53%,#080812);color:#ffe1ef;font:12px monospace;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:fixed;display:flex;align-items:center;gap:12px;letter-spacing:2px;pointer-events:none;text-shadow:0 2px 4px #070519}
+header{top:24px;left:4%;right:4%;font-weight:bold}
+button{margin-left:auto;pointer-events:auto;border:1px solid #ffdded55;background:#150f20aa;color:inherit;border-radius:50%;width:42px;height:42px;cursor:pointer;display:grid;place-items:center}
+button:hover{background:#603048}
+footer{left:50%;transform:translateX(-50%);bottom:5%;white-space:nowrap;color:#f5cada;font-size:11px;background:#100b1cc9;border-radius:22px;padding:10px 16px}
+</style>
+<canvas aria-label="A bouquet of pink lilies. Drag or use arrow keys to rotate."></canvas>
+<header><svg width="24" height="24" viewBox="0 0 10 10"><path fill="#ff98bd" d="M4 0h2v3h1V2h3v3H7v1h2v3H6V7H4v2H1V6h2V5H0V2h3v1h1z"/><path fill="#ffe09a" d="M4 4h2v2H4z"/></svg>MIDNIGHT LILIES<button aria-label="Start rotation" title="Start rotation"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M5 2L16 9 5 16Z"/></svg></button></header>
+<footer><svg width="26" height="14" stroke="currentColor" fill="none"><path d="M6 2L1 7l5 5M20 2l5 5-5 5M1 7h24"/></svg>DRAG TO SPIN</footer>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),btn=document.querySelector('button')
+const {sin,cos,PI,abs,round,min,max}=Math, tau=2*PI
+let seed=37
+const rand=()=> (seed=seed*16807%2147483647)/2147483647
+const palette=s=>s.split(' ').map(h=>{let n=parseInt(h,16);return (0xff000000|(n&255)<<16|n&65280|n>>16)>>>0})
+const pink=palette('762143 a92e59 d64070 ee648c fa8fa9 ffafbc ffd0d2 ffe4df fff8ea')
+const pale=palette('923256 c64b79 e96f95 f891ac ffb2bf ffd1d4 ffe2df fff1e8 fffcf2')
+const green=palette('0b1923 102c31 164339 226047 41845a 7ead70 c2cc80')
+const gold=palette('793238 b44426 f58330 ffbd46 ffe485 fff6bc')
+const data=[]
+function point(x,y,z,color,size=1){data.push(x,y,z,color,size)}
+// Each bloom has its own axis and two perpendicular petal directions.
+function flower(a,b,x,y,z,r,phase,p){
+ const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b)
+ function local(angle,u,v,h,color,size){
+  const X=u*cos(angle)-v*sin(angle),Y=u*sin(angle)+v*cos(angle),Z=h*cb-Y*sb
+  point(x+r*(ca*X+sa*Z),y+r*(cb*Y+sb*h),z+r*(ca*Z-sa*X),color,size)
+ }
+ for(let i=0;i<6;i++){
+  const A=phase+i*tau/6, width=i%2?.277:.35, len=.94+.13*rand(),bend=.06*rand()
+  for(let j=0;j<=112;j++){
+   const t=j/112,w=width*sin(PI*t)**.78*(.65+.74*t),n=Math.ceil(w*110)
+   for(let k=-n;k<=n;k++){
+    const v=k/(n||1),edge=abs(v)
+    const h=.51*sin(t*2.83)+bend*t+.105*v*v*sin(PI*t)+.035*v*sin(t*7+i)+.019*sin(19*t+i)*v*v-(i%2)*.085
+    let shade=1+5.9*t+1.6*edge+.6*v+.42*sin(i+2)+.28*sin(17*v+3*t)+.29*rand()
+    if(edge>.91)shade+=1.6
+    if(edge<.085)shade-=1.35
+    if(t<.23)shade+=1
+    let col=p[min(8,max(0,Math.floor(shade)))]
+    if(t<.16&&edge<.6)col=gold[4]
+    if(t>.19&&t<.59&&edge<.82&&rand()<.014)col=p[0]
+    local(A,len*t,w*v+.053*t*t*sin(i*3),h,col)
+   }
+  }
+ }
+ for(let i=0;i<7;i++){
+  const A=i*tau/6+phase+.24,spread=i===6?.055:.24+.09*rand(),height=.68+.17*rand()
+  for(let j=0;j<100;j++){
+   const t=j/100
+   local(A,spread*t*t,0,height*t,gold[5],2)
+  }
+  for(let j=-7;j<=7;j++)for(let k=-3;k<=3;k++){
+   if(j*j/55+k*k/11<1)local(A,spread+.009*k,.012*j,height+.003*j,gold[i===6?5:k<0?3:2],2)
+  }
+ }
+ for(let j=0;j<=250;j++){
+  let t=j/250
+  for(let k=-3;k<=3;k++)point(x*t+.045*k,y*t-145*(1-t),z*t,green[3-Math.sign(k)],2)
+ }
+}
+for(let i=0;i<23;i++){
+ let a=i*2.4,L=113+rand()*60,H=42+rand()*72,base=-125+rand()*56
+ for(let j=0;j<170;j++){
+  let t=j/170,w=(14+i%9)*sin(t*PI)**.84
+  for(let k=-w;k<=w;k+=.8){
+   let u=L*t**1.36
+   point(u*sin(a)+k*cos(a),base+H*t+24*sin(t*PI)+abs(k)*.34,u*cos(a)-k*sin(a),green[k*k<1?5:Math.floor((k>0?2:1)+t*2+rand()*.55)])
+  }
+ }
+}
+for(let i=0;i<5;i++){
+ let a=i*tau/5-.28
+ flower(a,.36+.16*sin(i*4),78*sin(a),-9+13*sin(i*4),78*cos(a),85,i*1.7+.26,i%2? pale:pink)
+}
+flower(.3,1.02,1,56,-4,88,.68,pale)
+const cloud=new Float32Array(data),colors=new Uint32Array(cloud.buffer)
+for(let i=3;i<data.length;i+=5)colors[i]=data[i]
+data.length=0
+const stars=Array.from({length:145},()=>[rand(),rand(),rand(),rand()*6])
+let W,H,frame,depth,pixels,scale,yaw=0,tilt=.32,spin=false,drag=null,speed=0,dirty=true
+function resize(){
+ scale=min(innerWidth/392,innerHeight/365)
+ const unit=max(1.25,scale*1.32)
+ W=canvas.width=round(innerWidth/unit);H=canvas.height=round(innerHeight/unit)
+ scale/=unit
+ frame=ctx.createImageData(W,H);depth=new Float32Array(W*H);pixels=new Uint32Array(frame.data.buffer);dirty=true
+}
+onresize=resize;resize()
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+let last=0
+function draw(time){
+ requestAnimationFrame(draw)
+ let dt=min(40,time-last)
+ if(dt<16||(!dirty&&!spin&&!speed&&(motion.matches||dt<39)))return
+ if(!dirty&&!spin&&!speed&&motion.matches)return
+ last=time;dirty=false
+ if(!drag){yaw+=dt*(spin?.00045:speed);speed*=.92**(dt/16);if(abs(speed)<.00002)speed=0}
+ pixels.fill(0);depth.fill(-500)
+ for(let [x,y,s,a] of stars){
+  let n=round(y*H)*W+round(x*W),br=.62+.35*sin(a+(motion.matches?0:time*.0016))
+  pixels[n]=(round(245*br)<<24)|0xdee1ff
+  if(s>.89)for(let d of [-1,1,W,-W])pixels[n+d]=(round(168*br)<<24)|0xbbaaff
+ }
+ const c=cos(yaw),s=sin(yaw),c2=cos(tilt),s2=sin(tilt)
+ for(let i=0;i<cloud.length;i+=5){
+  const X=cloud[i],Y=cloud[i+1],Z=cloud[i+2],z=Z*c-X*s,d=z*c2+Y*s2
+  const x=round(W*.5+scale*(X*c+Z*s)),y=round(H*.50-scale*(Y*c2-z*s2))
+  if(x<0||x>=W-1||y<0||y>=H-1)continue
+  let n=x+y*W
+  if(depth[n]<d){pixels[n]=colors[i+3];depth[n]=d}
+  if(cloud[i+4]>1){
+   if(depth[n+1]<d){pixels[n+1]=colors[i+3];depth[n+1]=d}
+   if(depth[n+W]<d){pixels[n+W]=colors[i+3];depth[n+W]=d}
+  }
+ }
+ ctx.putImageData(frame,0,0)
+}
+requestAnimationFrame(draw)
+function play(state){
+ spin=state;speed=0
+ btn.title=state?'Pause rotation':'Start rotation'
+ btn.setAttribute('aria-label',btn.title)
+ btn.querySelector('path').setAttribute('d',state?'M4 3h4v12H4zM11 3h4v12h-4z':'M5 2L16 9 5 16Z')
+}
+btn.onclick=()=>play(!spin)
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);play(false);drag=e}
+canvas.onpointermove=e=>{
+ if(!drag||drag.pointerId!==e.pointerId)return
+ const dx=(e.clientX-drag.clientX)*5/min(innerWidth,innerHeight)
+ yaw+=dx;tilt=max(-.45,min(1.45,tilt+(e.clientY-drag.clientY)*.005))
+ speed=motion.matches?0:max(-.006,min(.006,dx/max(12,e.timeStamp-drag.timeStamp)))
+ dirty=true;drag=e
+}
+canvas.onlostpointercapture=e=>{if(drag&&e.timeStamp-drag.timeStamp>70)speed=0;drag=null}
+onkeydown=e=>{
+ if(!e.key.startsWith('Arrow'))return
+ play(false);dirty=true
+ yaw+=({ArrowLeft:-.14,ArrowRight:.14}[e.key]||0)
+ tilt=min(1.45,max(-.45,tilt+({ArrowUp:-.1,ArrowDown:.1}[e.key]||0)))
+}
+</script>
+</html>
