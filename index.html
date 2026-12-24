@@ -4,7 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Midnight Lilies</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 46%,#301932,#130f22 53%,#080812);color:#ffe1ef;font:12px monospace;overflow:hidden}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;background-color:#080812}
+canvas{background:#080812}
+body{margin:0;background:radial-gradient(ellipse at 50% 46%,#301932,#130f22 53%,#080812);color:#ffe1ef;font:12px monospace;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 header,footer{position:fixed;display:flex;align-items:center;gap:12px;letter-spacing:2px;pointer-events:none;text-shadow:0 2px 4px #070519}
@@ -87,12 +90,17 @@ const cloud=new Float32Array(data),colors=new Uint32Array(cloud.buffer)
 for(let i=3;i<data.length;i+=5)colors[i]=data[i]
 data.length=0
 const stars=Array.from({length:145},()=>[rand(),rand(),rand(),rand()*6])
-let W,H,frame,depth,pixels,scale,yaw=0,tilt=.32,spin=false,drag=null,speed=0,dirty=true
+let sky,W,H,frame,depth,pixels,scale,yaw=0,tilt=.32,spin=false,drag=null,speed=0,dirty=true
 function resize(){
  scale=min(innerWidth/392,innerHeight/365)
  const unit=max(1.25,scale*1.32)
  W=canvas.width=round(innerWidth/unit);H=canvas.height=round(innerHeight/unit)
  scale/=unit
+ sky=new Uint32Array(W*H)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const glow=max(0,1-Math.hypot(x/W-.5,y/H-.46)*1.4)**2
+  sky[x+y*W]=0xff000000|(round(18+32*glow)<<16)|(round(8+17*glow)<<8)|round(8+40*glow)
+ }
  frame=ctx.createImageData(W,H);depth=new Float32Array(W*H);pixels=new Uint32Array(frame.data.buffer);dirty=true
 }
 onresize=resize;resize()
@@ -105,11 +113,12 @@ function draw(time){
  if(!dirty&&!spin&&!speed&&motion.matches)return
  last=time;dirty=false
  if(!drag){yaw+=dt*(spin?.00045:speed);speed*=.92**(dt/16);if(abs(speed)<.00002)speed=0}
- pixels.fill(0);depth.fill(-500)
+ pixels.set(sky);depth.fill(-500)
  for(let [x,y,s,a] of stars){
   let n=round(y*H)*W+round(x*W),br=.62+.35*sin(a+(motion.matches?0:time*.0016))
-  pixels[n]=(round(245*br)<<24)|0xdee1ff
-  if(s>.89)for(let d of [-1,1,W,-W])pixels[n+d]=(round(168*br)<<24)|0xbbaaff
+  const light=k=>0xff000000|(round(24+198*k)<<16)|(round(15+210*k)<<8)|round(20+235*k)
+  pixels[n]=light(br)
+  if(s>.89)for(let d of [-1,1,W,-W])pixels[n+d]=light(.65*br)
  }
  const c=cos(yaw),s=sin(yaw),c2=cos(tilt),s2=sin(tilt)
  for(let i=0;i<cloud.length;i+=5){
